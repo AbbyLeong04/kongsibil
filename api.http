@@ -1,0 +1,114 @@
+@baseUrl = http://localhost:8000/api
+
+### 1. 注册房主（预期 201）
+# @name register
+POST {{baseUrl}}/register
+Accept: application/json
+Content-Type: application/json
+
+{
+  "name": "Leong Li Kee",
+  "email": "abby@email.com",
+  "password": "abby1234",
+  "phone": "0123456789",
+  "role": "owner"
+}
+
+### 2. 验证失败（预期 422：电邮重复、密码太短、电话格式错）
+POST {{baseUrl}}/register
+Accept: application/json
+Content-Type: application/json
+
+{
+  "name": "A",
+  "email": "abby@email.com",
+  "password": "abc",
+  "phone": "12345",
+  "role": "admin"
+}
+
+### 3. 登录（预期 200）
+# @name login
+POST {{baseUrl}}/login
+Accept: application/json
+Content-Type: application/json
+
+{
+  "email": "abby@email.com",
+  "password": "abby1234"
+}
+
+### 4. 密码错误（预期 422）
+POST {{baseUrl}}/login
+Accept: application/json
+Content-Type: application/json
+
+{
+  "email": "abby@email.com",
+  "password": "wrongpass1"
+}
+
+### 5. 取得自己的资料（预期 200）
+GET {{baseUrl}}/me
+Accept: application/json
+Authorization: Bearer {{login.response.body.token}}
+
+### 6. 没有 token（预期 401）
+GET {{baseUrl}}/me
+Accept: application/json
+
+### 7. 登出（预期 204）
+POST {{baseUrl}}/logout
+Accept: application/json
+Authorization: Bearer {{login.response.body.token}}
+
+### 8. 房主登录
+# @name owner
+POST {{baseUrl}}/login
+Accept: application/json
+Content-Type: application/json
+
+{ "email": "abby@email.com", "password": "abby1234" }
+
+### 9. 用 4 房 2 厕模板建立房屋（预期 201）
+# @name createHouse
+POST {{baseUrl}}/houses
+Accept: application/json
+Content-Type: application/json
+Authorization: Bearer {{owner.response.body.$.token}}
+
+{ "name": "Rumah Taman Seri", "address": "Jalan Seri 3, 24000 Kemaman", "template": "4r2b" }
+
+### 10. 读取房屋（预期 200，8 个空间）
+GET {{baseUrl}}/houses/{{createHouse.response.body.$.house.id}}
+Accept: application/json
+Authorization: Bearer {{owner.response.body.$.token}}
+
+### 11. 修改 Master Room 月租为 500（预期 200）
+PUT {{baseUrl}}/spaces/{{createHouse.response.body.$.house.spaces[0].id}}
+Accept: application/json
+Content-Type: application/json
+Authorization: Bearer {{owner.response.body.$.token}}
+
+{ "name": "Master Room", "type": "room", "x": 0, "y": 0, "w": 5.5, "h": 3.4, "price": 500, "shared_by": [] }
+
+### 12. 删除 Room C（预期 204）
+DELETE {{baseUrl}}/spaces/{{createHouse.response.body.$.house.spaces[7].id}}
+Accept: application/json
+Authorization: Bearer {{owner.response.body.$.token}}
+
+### 13. 重新新增 Room C（预期 201）
+POST {{baseUrl}}/houses/{{createHouse.response.body.$.house.id}}/spaces
+Accept: application/json
+Content-Type: application/json
+Authorization: Bearer {{owner.response.body.$.token}}
+
+{ "name": "Room C", "type": "room", "x": 5.5, "y": 7.8, "w": 4.5, "h": 2.2, "price": 320, "shared_by": [] }
+
+### 14. 和 Kitchen 重叠（预期 422："This space overlaps Kitchen."）
+POST {{baseUrl}}/houses/{{createHouse.response.body.$.house.id}}/spaces
+Accept: application/json
+Content-Type: application/json
+Authorization: Bearer {{owner.response.body.$.token}}
+
+{ "name": "Store", "type": "room", "x": 1, "y": 8, "w": 2, "h": 1, "price": 0, "shared_by": [] }
