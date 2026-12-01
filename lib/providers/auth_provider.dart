@@ -5,7 +5,8 @@ import '../services/api_service.dart';
 import '../services/token_storage.dart';
 
 /// checking = 刚打开 app，正在确认 token；loggedOut = 显示欢迎页；loggedIn = 显示首页
-enum AuthStatus { checking, loggedOut, loggedIn }
+/// offline = 有存着的 token，但现在连不上服务器确认
+enum AuthStatus { checking, offline, loggedOut, loggedIn }
 
 class AuthProvider extends ChangeNotifier {
   AuthProvider(this._api, this._tokenStorage);
@@ -43,11 +44,25 @@ class AuthProvider extends ChangeNotifier {
       _user = User.fromJson(data['user']);
       _status = AuthStatus.loggedIn;
     } on ApiException catch (e) {
-      if (e.isUnauthorized) await _tokenStorage.clear(); // token 过期或被删除
-      _api.token = null;
-      _status = AuthStatus.loggedOut;
+      if (e.isUnauthorized) {
+        // token 过期或被删除：真的要重新登录
+        await _tokenStorage.clear();
+        _api.token = null;
+        _status = AuthStatus.loggedOut;
+      } else {
+        // 只是连不上服务器：保留 token，不要把用户登出
+        _errorMessage = e.message;
+        _status = AuthStatus.offline;
+      }
     }
     notifyListeners();
+  }
+
+  /// 在"连不上服务器"画面按重试
+  Future<void> retryAutoLogin() async {
+    _status = AuthStatus.checking;
+    notifyListeners();
+    await tryAutoLogin();
   }
 
   Future<bool> login(String email, String password) {

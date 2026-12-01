@@ -55,7 +55,7 @@ class ApiService {
       final response = await request().timeout(ApiConfig.timeout);
       return _handle(response);
     } on TimeoutException {
-      throw ApiException('The server took too long to respond. Please try again.');
+      throw ApiException('The server took too long to respond (${ApiConfig.baseUrl}). Please try again.');
     } on ApiException {
       rethrow; // _handle 丢出的错误，原封不动往上传
     } catch (_) {
